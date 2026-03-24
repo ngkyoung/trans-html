@@ -4,855 +4,409 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0f1923">
-<title>교통비 기록</title>
+<title>차량운행일지</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-  :root {
-    --bg: #0f1923;
-    --bg2: #162030;
-    --bg3: #1e2d3d;
-    --bg4: #253445;
-    --accent: #00c896;
-    --accent2: #0097ff;
-    --text: #e8f0f8;
-    --text2: #8ba3bc;
-    --text3: #556a80;
-    --border: #2a3f55;
-    --danger: #ff5f6d;
-    --warning: #ffb347;
-    --card-shadow: 0 4px 24px rgba(0,0,0,0.4);
-    --radius: 14px;
-    --radius-sm: 8px;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  body {
-    font-family: 'Noto Sans KR', sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    overflow-x: hidden;
-  }
-
-  /* TOP NAV */
-  .topbar {
-    position: sticky; top: 0; z-index: 100;
-    background: rgba(15,25,35,0.92);
-    backdrop-filter: blur(16px);
-    border-bottom: 1px solid var(--border);
-    padding: 0 16px;
-    height: 56px;
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .topbar-title { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
-  .topbar-title span { color: var(--accent); }
-  .topbar-actions { display: flex; gap: 8px; }
-  .icon-btn {
-    width: 36px; height: 36px; border-radius: 10px;
-    background: var(--bg3); border: 1px solid var(--border);
-    color: var(--text2); font-size: 16px;
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer; transition: all .2s;
-  }
-  .icon-btn:hover { background: var(--bg4); color: var(--text); }
-
-  /* BOTTOM TAB BAR */
-  .tabbar {
-    position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
-    background: rgba(15,25,35,0.95);
-    backdrop-filter: blur(16px);
-    border-top: 1px solid var(--border);
-    display: flex;
-    padding-bottom: env(safe-area-inset-bottom, 8px);
-  }
-  .tab-btn {
-    flex: 1; padding: 10px 4px 8px;
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
-    cursor: pointer; border: none; background: none;
-    color: var(--text3); font-family: inherit; transition: color .2s;
-  }
-  .tab-btn.active { color: var(--accent); }
-  .tab-icon { font-size: 20px; line-height: 1; }
-  .tab-label { font-size: 10px; font-weight: 500; }
-
-  /* PAGES */
-  .page { display: none; padding: 16px 16px 80px; }
-  .page.active { display: block; }
-
-  /* CARDS */
-  .card {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 16px;
-    margin-bottom: 12px;
-  }
-  .card-title {
-    font-size: 11px; font-weight: 700; letter-spacing: 1.2px;
-    color: var(--text3); text-transform: uppercase; margin-bottom: 14px;
-  }
-
-  /* FORM ELEMENTS */
-  .form-group { margin-bottom: 14px; }
-  .form-label { font-size: 12px; color: var(--text2); font-weight: 500; margin-bottom: 6px; display: block; }
-  .form-input, .form-select {
-    width: 100%; padding: 11px 14px;
-    background: var(--bg3); border: 1px solid var(--border);
-    border-radius: var(--radius-sm); color: var(--text);
-    font-family: inherit; font-size: 15px;
-    transition: border-color .2s, background .2s;
-    appearance: none; outline: none;
-  }
-  .form-input:focus, .form-select:focus {
-    border-color: var(--accent); background: var(--bg4);
-  }
-  .form-input::placeholder { color: var(--text3); }
-  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-
-  /* MODE TOGGLE */
-  .mode-toggle {
-    display: flex; background: var(--bg3); border-radius: var(--radius-sm);
-    border: 1px solid var(--border); padding: 3px; margin-bottom: 14px;
-  }
-  .mode-btn {
-    flex: 1; padding: 7px; border: none; background: none;
-    border-radius: 6px; color: var(--text2); font-family: inherit;
-    font-size: 12px; font-weight: 500; cursor: pointer; transition: all .2s;
-  }
-  .mode-btn.active { background: var(--accent); color: #000; font-weight: 700; }
-
-  /* LOCATION INPUT COMBO */
-  .loc-combo { position: relative; }
-  .loc-suggestions {
-    position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 200;
-    background: var(--bg4); border: 1px solid var(--accent);
-    border-radius: var(--radius-sm); overflow: hidden;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-    max-height: 180px; overflow-y: auto;
-  }
-  .loc-item {
-    padding: 11px 14px; cursor: pointer; font-size: 14px;
-    transition: background .15s;
-    display: flex; align-items: center; gap: 8px;
-  }
-  .loc-item:hover { background: var(--bg3); }
-  .loc-item .dist { margin-left: auto; font-size: 11px; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
-
-  /* DISTANCE DISPLAY */
-  .dist-badge {
-    background: var(--bg3); border: 1px solid var(--border);
-    border-radius: var(--radius-sm); padding: 10px 14px;
-    display: flex; align-items: center; gap: 10px;
-    margin-bottom: 14px;
-  }
-  .dist-badge .label { font-size: 12px; color: var(--text2); }
-  .dist-badge .value {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 22px; font-weight: 600; color: var(--accent);
-    margin-left: auto;
-  }
-  .dist-badge .value span { font-size: 13px; color: var(--text2); font-family: 'Noto Sans KR', sans-serif; }
-
-  /* BTN */
-  .btn {
-    width: 100%; padding: 14px; border: none; border-radius: var(--radius-sm);
-    font-family: inherit; font-size: 15px; font-weight: 700;
-    cursor: pointer; transition: all .2s; letter-spacing: -0.2px;
-  }
-  .btn-primary { background: var(--accent); color: #000; }
-  .btn-primary:hover { background: #00e0aa; transform: translateY(-1px); }
-  .btn-primary:active { transform: translateY(0); }
-  .btn-secondary { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
-  .btn-danger { background: var(--danger); color: #fff; }
-  .btn-sm { padding: 8px 14px; font-size: 13px; width: auto; }
-
-  /* RECORDS LIST */
-  .record-item {
-    background: var(--bg2); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 14px; margin-bottom: 10px;
-    transition: border-color .2s;
-  }
-  .record-item:hover { border-color: var(--accent); }
-  .record-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
-  .record-date {
-    font-size: 11px; font-family: 'JetBrains Mono', monospace;
-    color: var(--accent); font-weight: 600; letter-spacing: 0.5px;
-  }
-  .record-delete {
-    background: none; border: none; color: var(--text3);
-    font-size: 14px; cursor: pointer; padding: 2px 6px;
-    border-radius: 6px; transition: all .2s;
-  }
-  .record-delete:hover { color: var(--danger); background: rgba(255,95,109,0.1); }
-  .record-route {
-    display: flex; align-items: center; gap: 8px;
-    font-size: 15px; font-weight: 500; margin-bottom: 10px;
-  }
-  .record-arrow { color: var(--text3); font-size: 12px; }
-  .record-chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .chip {
-    padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
-    display: flex; align-items: center; gap: 4px;
-  }
-  .chip-dist { background: rgba(0,200,150,0.12); color: var(--accent); border: 1px solid rgba(0,200,150,0.25); }
-  .chip-parking { background: rgba(255,179,71,0.12); color: var(--warning); border: 1px solid rgba(255,179,71,0.25); }
-  .chip-toll { background: rgba(0,151,255,0.12); color: var(--accent2); border: 1px solid rgba(0,151,255,0.25); }
-
-  /* EMPTY STATE */
-  .empty-state {
-    text-align: center; padding: 48px 24px;
-    color: var(--text3);
-  }
-  .empty-icon { font-size: 48px; margin-bottom: 12px; opacity: .5; }
-  .empty-text { font-size: 14px; line-height: 1.6; }
-
-  /* SUMMARY BAR */
-  .summary-bar {
-    display: grid; grid-template-columns: repeat(3,1fr); gap: 8px;
-    margin-bottom: 16px;
-  }
-  .stat-card {
-    background: var(--bg2); border: 1px solid var(--border);
-    border-radius: var(--radius-sm); padding: 12px;
-    text-align: center;
-  }
-  .stat-value {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 16px; font-weight: 600; color: var(--text);
-    margin-bottom: 2px;
-  }
-  .stat-label { font-size: 10px; color: var(--text3); }
-
-  /* EXPORT PAGE */
-  .date-range-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
-  .export-preview {
-    background: var(--bg3); border-radius: var(--radius-sm);
-    border: 1px solid var(--border); overflow: hidden; margin-bottom: 14px;
-  }
-  .preview-header {
-    background: var(--bg4); padding: 10px 14px;
-    font-size: 11px; color: var(--text2); font-weight: 600;
-    display: flex; justify-content: space-between;
-  }
-  .preview-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .preview-table th {
-    background: var(--bg4); padding: 8px 10px; text-align: left;
-    color: var(--text3); font-size: 10px; font-weight: 700; letter-spacing: .5px;
-    border-bottom: 1px solid var(--border);
-  }
-  .preview-table td {
-    padding: 8px 10px; border-bottom: 1px solid var(--border);
-    color: var(--text2); font-size: 12px;
-  }
-  .preview-table tr:last-child td { border-bottom: none; }
-  .preview-more { padding: 8px 12px; text-align: center; font-size: 11px; color: var(--text3); }
-
-  /* PLACES PAGE */
-  .place-pair {
-    background: var(--bg2); border: 1px solid var(--border);
-    border-radius: var(--radius-sm); padding: 12px 14px;
-    margin-bottom: 8px; display: flex; align-items: center;
-  }
-  .place-pair-info { flex: 1; }
-  .place-pair-name { font-size: 14px; font-weight: 500; margin-bottom: 2px; }
-  .place-pair-dist { font-size: 12px; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
-  .place-pair-del { background: none; border: none; color: var(--text3); font-size: 16px; cursor: pointer; padding: 4px 8px; }
-  .place-pair-del:hover { color: var(--danger); }
-
-  /* TOAST */
-  #toast {
-    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(12px);
-    background: var(--bg4); color: var(--text); border: 1px solid var(--border);
-    padding: 10px 20px; border-radius: 24px; font-size: 13px;
-    opacity: 0; transition: all .3s; pointer-events: none; z-index: 9999;
-    white-space: nowrap;
-  }
-  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-  /* MODAL */
-  .modal-overlay {
-    position: fixed; inset: 0; z-index: 500;
-    background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
-    display: flex; align-items: flex-end; justify-content: center;
-    opacity: 0; pointer-events: none; transition: opacity .25s;
-  }
-  .modal-overlay.open { opacity: 1; pointer-events: all; }
-  .modal {
-    background: var(--bg2); border-radius: var(--radius) var(--radius) 0 0;
-    border: 1px solid var(--border); border-bottom: none;
-    padding: 20px 16px; width: 100%; max-width: 480px;
-    transform: translateY(100%); transition: transform .3s cubic-bezier(.4,0,.2,1);
-    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  }
-  .modal-overlay.open .modal { transform: translateY(0); }
-  .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
-  .modal-handle {
-    width: 36px; height: 4px; background: var(--border);
-    border-radius: 2px; margin: 0 auto 16px;
-  }
-
-  .section-header {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 14px;
-  }
-  .section-title { font-size: 16px; font-weight: 700; }
-
-  .filter-chips { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
-  .filter-chip {
-    padding: 5px 12px; border-radius: 20px; font-size: 12px;
-    border: 1px solid var(--border); background: none; color: var(--text2);
-    cursor: pointer; font-family: inherit; transition: all .2s;
-  }
-  .filter-chip.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 700; }
-
-  input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.6); }
+:root{--bg:#0f1923;--bg2:#162030;--bg3:#1e2d3d;--bg4:#253445;--accent:#00c896;--accent2:#0097ff;--text:#e8f0f8;--text2:#8ba3bc;--text3:#556a80;--border:#2a3f55;--danger:#ff5f6d;--warning:#ffb347;--radius:14px;--rsm:8px}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.topbar{position:sticky;top:0;z-index:100;background:rgba(15,25,35,.95);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);padding:0 16px;height:56px;display:flex;align-items:center;justify-content:space-between}
+.topbar-title{font-size:17px;font-weight:700;letter-spacing:-.3px}.topbar-title span{color:var(--accent)}
+.tabbar{position:fixed;bottom:0;left:0;right:0;z-index:100;background:rgba(15,25,35,.97);backdrop-filter:blur(16px);border-top:1px solid var(--border);display:flex;padding-bottom:env(safe-area-inset-bottom,8px)}
+.tab-btn{flex:1;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;border:none;background:none;color:var(--text3);font-family:inherit;transition:color .2s}
+.tab-btn.active{color:var(--accent)}.tab-icon{font-size:20px;line-height:1}.tab-label{font-size:10px;font-weight:500}
+.page{display:none;padding:16px 16px 80px}.page.active{display:block}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.card-title{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--text3);text-transform:uppercase;margin-bottom:14px}
+.form-group{margin-bottom:14px}.form-label{font-size:12px;color:var(--text2);font-weight:500;margin-bottom:6px;display:block}
+.form-input,.form-select{width:100%;padding:11px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--rsm);color:var(--text);font-family:inherit;font-size:15px;transition:border-color .2s;appearance:none;outline:none}
+.form-input:focus,.form-select:focus{border-color:var(--accent);background:var(--bg4)}.form-input::placeholder{color:var(--text3)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.loc-combo{position:relative}
+.loc-suggestions{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:200;background:var(--bg4);border:1px solid var(--accent);border-radius:var(--rsm);overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:200px;overflow-y:auto}
+.loc-item{padding:11px 14px;cursor:pointer;font-size:14px;display:flex;align-items:center;gap:8px;transition:background .15s}.loc-item:hover{background:var(--bg3)}
+.loc-item .dt{margin-left:auto;font-size:11px;color:var(--accent);font-family:'JetBrains Mono',monospace}
+.dist-badge{background:var(--bg3);border:1px solid var(--border);border-radius:var(--rsm);padding:10px 14px;display:flex;align-items:center;gap:10px;margin-bottom:14px;transition:border-color .3s}
+.dist-badge .lbl{font-size:12px;color:var(--text2)}.dist-badge .val{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:600;color:var(--accent);margin-left:auto}
+.dist-badge .val span{font-size:13px;color:var(--text2);font-family:'Noto Sans KR',sans-serif}
+.btn{width:100%;padding:14px;border:none;border-radius:var(--rsm);font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:all .2s;letter-spacing:-.2px}
+.btn-primary{background:var(--accent);color:#000}.btn-primary:hover{background:#00e0aa}
+.btn-secondary{background:var(--bg3);color:var(--text);border:1px solid var(--border)}
+.rec-item{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:10px;transition:border-color .2s}
+.rec-item:hover{border-color:var(--accent)}
+.rec-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px}
+.rec-date{font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--accent);font-weight:600}
+.rec-del{background:none;border:none;color:var(--text3);font-size:14px;cursor:pointer;padding:2px 6px;border-radius:6px;transition:all .2s}
+.rec-del:hover{color:var(--danger);background:rgba(255,95,109,.1)}
+.rec-route{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;margin-bottom:6px}
+.rec-sub{font-size:12px;color:var(--text3);margin-bottom:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;display:flex;align-items:center;gap:4px}
+.cd{background:rgba(0,200,150,.12);color:var(--accent);border:1px solid rgba(0,200,150,.25)}
+.cp{background:rgba(255,179,71,.12);color:var(--warning);border:1px solid rgba(255,179,71,.25)}
+.ct{background:rgba(0,151,255,.12);color:var(--accent2);border:1px solid rgba(0,151,255,.25)}
+.sumbar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.stcard{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rsm);padding:12px;text-align:center}
+.stval{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:600;margin-bottom:2px}.stlbl{font-size:10px;color:var(--text3)}
+.fchips{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.fchip{padding:5px 12px;border-radius:20px;font-size:12px;border:1px solid var(--border);background:none;color:var(--text2);cursor:pointer;font-family:inherit;transition:all .2s}
+.fchip.active{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+.sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sec-ttl{font-size:16px;font-weight:700}
+.pp{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rsm);padding:12px 14px;margin-bottom:8px;display:flex;align-items:center}
+.ppi{flex:1}.ppn{font-size:14px;font-weight:500;margin-bottom:2px}.ppd{font-size:12px;color:var(--accent);font-family:'JetBrains Mono',monospace}
+.ppdel{background:none;border:none;color:var(--text3);font-size:16px;cursor:pointer;padding:4px 8px}
+.ppdel:hover{color:var(--danger)}
+.drrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.epv{background:var(--bg3);border-radius:var(--rsm);border:1px solid var(--border);overflow:hidden;margin-bottom:14px}
+.epvh{background:var(--bg4);padding:10px 14px;font-size:11px;color:var(--text2);font-weight:600;display:flex;justify-content:space-between}
+.epvt{width:100%;border-collapse:collapse;font-size:11px}
+.epvt th{background:var(--bg4);padding:7px 8px;text-align:left;color:var(--text3);font-size:10px;font-weight:700;border-bottom:1px solid var(--border)}
+.epvt td{padding:7px 8px;border-bottom:1px solid var(--border);color:var(--text2)}
+.epvt tr:last-child td{border-bottom:none}
+.emore{padding:8px 12px;text-align:center;font-size:11px;color:var(--text3)}
+.setrow{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border)}
+.setrow:last-child{border-bottom:none}.setlbl{font-size:14px;color:var(--text2)}
+.setin{background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:inherit;font-size:14px;padding:7px 10px;width:175px;outline:none}
+.setin:focus{border-color:var(--accent)}
+.empty{text-align:center;padding:48px 24px;color:var(--text3)}.emico{font-size:48px;margin-bottom:12px;opacity:.5}.emtxt{font-size:14px;line-height:1.6}
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(12px);background:var(--bg4);color:var(--text);border:1px solid var(--border);padding:10px 20px;border-radius:24px;font-size:13px;opacity:0;transition:all .3s;pointer-events:none;z-index:9999;white-space:nowrap}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.6)}
 </style>
 </head>
 <body>
-
 <div class="topbar">
-  <div class="topbar-title">교통비 <span>기록장</span></div>
-  <div class="topbar-actions">
-    <div class="icon-btn" onclick="showPage('export')" title="내보내기">📤</div>
-  </div>
+  <div class="topbar-title">차량 <span>운행일지</span></div>
 </div>
 
-<!-- PAGES -->
 <div id="page-record" class="page active">
   <div class="card">
-    <div class="card-title">새 이동 기록</div>
-    <div id="date-display" style="font-size:12px;color:var(--text2);margin-bottom:14px;font-family:'JetBrains Mono',monospace;"></div>
-
+    <div class="card-title">새 운행 기록</div>
+    <div id="datedisplay" style="font-size:12px;color:var(--text2);margin-bottom:14px;font-family:'JetBrains Mono',monospace"></div>
+    <div class="form-row" style="margin-bottom:14px">
+      <div><label class="form-label">출발지</label>
+        <div class="loc-combo">
+          <input class="form-input" id="inp-from" placeholder="출발지" autocomplete="off" oninput="onLoc(this,'from')" onfocus="onLoc(this,'from')">
+          <div class="loc-suggestions" id="sug-from" style="display:none"></div>
+        </div>
+      </div>
+      <div><label class="form-label">도착지</label>
+        <div class="loc-combo">
+          <input class="form-input" id="inp-to" placeholder="도착지" autocomplete="off" oninput="onLoc(this,'to')" onfocus="onLoc(this,'to')">
+          <div class="loc-suggestions" id="sug-to" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+    <div class="dist-badge" id="dbadge">
+      <span class="lbl">🗺 운행거리</span>
+      <span class="val" id="dval">—<span> km</span></span>
+    </div>
+    <input type="number" class="form-input" id="inp-distman" placeholder="거리 직접 입력 (km)" style="display:none;margin-bottom:14px" oninput="onManDist(this)">
     <div class="form-group">
-      <label class="form-label">출발지</label>
-      <div class="loc-combo">
-        <input class="form-input" id="from-input" placeholder="출발지 입력 또는 선택" autocomplete="off"
-          oninput="onLocInput(this,'from')" onfocus="onLocInput(this,'from')">
-        <div class="loc-suggestions" id="from-suggestions" style="display:none"></div>
-      </div>
-    </div>
-    <div class="form-group">
-      <label class="form-label">도착지</label>
-      <div class="loc-combo">
-        <input class="form-input" id="to-input" placeholder="도착지 입력 또는 선택" autocomplete="off"
-          oninput="onLocInput(this,'to')" onfocus="onLocInput(this,'to')">
-        <div class="loc-suggestions" id="to-suggestions" style="display:none"></div>
-      </div>
-    </div>
-
-    <div class="dist-badge" id="dist-badge">
-      <span class="label">🗺 이동 거리</span>
-      <span class="value" id="dist-val">—<span> km</span></span>
-    </div>
-    <input type="number" class="form-input" id="dist-manual" placeholder="거리 직접 입력 (km)"
-      style="display:none;margin-bottom:14px;" oninput="onManualDist(this)">
-
-    <div class="form-row">
-      <div class="form-group" style="margin:0">
-        <label class="form-label">🅿 주차비 (원)</label>
-        <input class="form-input" id="parking" type="number" placeholder="0">
-      </div>
-      <div class="form-group" style="margin:0">
-        <label class="form-label">🛣 통행료 (원)</label>
-        <input class="form-input" id="toll" type="number" placeholder="0">
-      </div>
+      <label class="form-label">업무내용</label>
+      <input class="form-input" id="inp-purpose" placeholder="예: 거래처 방문, 정기점검">
     </div>
     <div class="form-group">
-      <label class="form-label">메모 (선택)</label>
-      <input class="form-input" id="memo" placeholder="예: 거래처 방문">
+      <label class="form-label">행선지 (업체 및 지역)</label>
+      <input class="form-input" id="inp-dest" placeholder="예: NH투자증권(여의도)">
     </div>
-    <button class="btn btn-primary" onclick="saveRecord()">✚ 기록 저장</button>
+    <div class="form-row" style="margin-bottom:14px">
+      <div><label class="form-label">🅿 주차비 (원)</label><input class="form-input" id="inp-park" type="number" placeholder="0"></div>
+      <div><label class="form-label">🛣 통행료 (원)</label><input class="form-input" id="inp-toll" type="number" placeholder="0"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">비고</label>
+      <input class="form-input" id="inp-remark" placeholder="예: 왕복, 철야/왕복">
+    </div>
+    <button class="btn btn-primary" onclick="saveRec()">✚ 운행 기록 저장</button>
   </div>
 </div>
 
 <div id="page-list" class="page">
-  <div class="summary-bar" id="summary-bar"></div>
-  <div class="section-header">
-    <div class="section-title">기록 목록</div>
+  <div class="sumbar" id="sumbar"></div>
+  <div class="sec-hdr"><div class="sec-ttl">운행 목록</div></div>
+  <div class="fchips" id="fchips">
+    <button class="fchip active" onclick="setFilter('all',this)">전체</button>
+    <button class="fchip" onclick="setFilter('this-month',this)">이번 달</button>
+    <button class="fchip" onclick="setFilter('last-month',this)">지난 달</button>
   </div>
-  <div class="filter-chips" id="filter-chips">
-    <button class="filter-chip active" onclick="setFilter('all',this)">전체</button>
-    <button class="filter-chip" onclick="setFilter('this-month',this)">이번 달</button>
-    <button class="filter-chip" onclick="setFilter('last-month',this)">지난 달</button>
-  </div>
-  <div id="records-list"></div>
+  <div id="reclist"></div>
 </div>
 
 <div id="page-export" class="page">
   <div class="card">
-    <div class="card-title">📤 엑셀 내보내기</div>
-    <div class="date-range-row">
-      <div>
-        <label class="form-label">시작일</label>
-        <input class="form-input" type="date" id="exp-from">
-      </div>
-      <div>
-        <label class="form-label">종료일</label>
-        <input class="form-input" type="date" id="exp-to">
-      </div>
+    <div class="card-title">📤 차량운행일지 엑셀 내보내기</div>
+    <p style="font-size:12px;color:var(--text2);margin-bottom:14px;line-height:1.6">
+      회사 양식(개인차량운행일지)에 맞춰 데이터가 자동으로 채워진 엑셀 파일로 내보냅니다.<br>
+      유류대(N열)는 <b style="color:var(--accent)">운행km ÷ 10 × 유가</b> 공식으로 자동 계산됩니다.
+    </p>
+    <div class="drrow">
+      <div><label class="form-label">시작일</label><input class="form-input" type="date" id="exp-from"></div>
+      <div><label class="form-label">종료일</label><input class="form-input" type="date" id="exp-to"></div>
     </div>
-    <button class="btn btn-secondary" style="margin-bottom:10px" onclick="updatePreview()">🔍 미리보기 새로고침</button>
-    <div class="export-preview" id="export-preview"></div>
-    <button class="btn btn-primary" onclick="doExport()">📥 엑셀 파일 다운로드</button>
+    <button class="btn btn-secondary" style="margin-bottom:10px" onclick="updatePreview()">🔍 미리보기</button>
+    <div class="epv" id="epv"></div>
+    <button class="btn btn-primary" onclick="doExport()">📥 차량운행일지 엑셀 다운로드</button>
   </div>
 </div>
 
 <div id="page-places" class="page">
   <div class="card">
-    <div class="card-title">➕ 장소 쌍 추가</div>
-    <div class="form-group">
-      <label class="form-label">출발지 이름</label>
-      <input class="form-input" id="np-from" placeholder="예: 회사">
+    <div class="card-title">➕ 경로 추가</div>
+    <div class="form-row" style="margin-bottom:10px">
+      <div><label class="form-label">출발지</label><input class="form-input" id="np-from" placeholder="예: 본사"></div>
+      <div><label class="form-label">도착지</label><input class="form-input" id="np-to" placeholder="예: 여의도"></div>
     </div>
-    <div class="form-group">
-      <label class="form-label">도착지 이름</label>
-      <input class="form-input" id="np-to" placeholder="예: 거래처A">
-    </div>
-    <div class="form-group">
-      <label class="form-label">편도 거리 (km)</label>
-      <input class="form-input" id="np-dist" type="number" placeholder="예: 12.5">
-    </div>
-    <button class="btn btn-primary" onclick="addPlacePair()">저장</button>
+    <div class="form-group"><label class="form-label">편도 거리 (km)</label><input class="form-input" id="np-dist" type="number" placeholder="예: 30"></div>
+    <button class="btn btn-primary" onclick="addPair()">저장</button>
   </div>
-
-  <div class="section-header" style="margin-top:8px">
-    <div class="section-title">저장된 경로</div>
-    <small style="color:var(--text3);font-size:11px" id="pair-count"></small>
+  <div class="card">
+    <div class="card-title">⚙️ 운행일지 기본정보</div>
+    <div class="setrow"><span class="setlbl">담당자 이름</span><input class="setin" id="set-name" placeholder="이름" oninput="saveSets()"></div>
+    <div class="setrow"><span class="setlbl">차량번호</span><input class="setin" id="set-car" placeholder="예: 100조4328" oninput="saveSets()"></div>
+    <div class="setrow"><span class="setlbl">연료 종류</span>
+      <select class="setin" id="set-fuel" onchange="saveSets()">
+        <option value="휘발유">휘발유</option><option value="경유">경유</option><option value="LPG">LPG</option>
+      </select>
+    </div>
+    <div class="setrow"><span class="setlbl">유가 (원/L)</span><input class="setin" id="set-oil" type="number" placeholder="1683.22" oninput="saveSets()"></div>
   </div>
-  <div id="places-list"></div>
+  <div class="sec-hdr"><div class="sec-ttl">저장된 경로</div><small style="color:var(--text3);font-size:11px" id="pcnt"></small></div>
+  <div id="plist"></div>
 </div>
 
-<!-- TAB BAR -->
 <div class="tabbar">
-  <button class="tab-btn active" id="tab-record" onclick="showPage('record')">
-    <span class="tab-icon">✏️</span><span class="tab-label">기록</span>
-  </button>
-  <button class="tab-btn" id="tab-list" onclick="showPage('list')">
-    <span class="tab-icon">📋</span><span class="tab-label">목록</span>
-  </button>
-  <button class="tab-btn" id="tab-export" onclick="showPage('export')">
-    <span class="tab-icon">📤</span><span class="tab-label">내보내기</span>
-  </button>
-  <button class="tab-btn" id="tab-places" onclick="showPage('places')">
-    <span class="tab-icon">📍</span><span class="tab-label">경로관리</span>
-  </button>
+  <button class="tab-btn active" id="tab-record" onclick="showPage('record')"><span class="tab-icon">✏️</span><span class="tab-label">기록</span></button>
+  <button class="tab-btn" id="tab-list" onclick="showPage('list')"><span class="tab-icon">📋</span><span class="tab-label">목록</span></button>
+  <button class="tab-btn" id="tab-export" onclick="showPage('export')"><span class="tab-icon">📤</span><span class="tab-label">내보내기</span></button>
+  <button class="tab-btn" id="tab-places" onclick="showPage('places')"><span class="tab-icon">📍</span><span class="tab-label">설정</span></button>
 </div>
-
 <div id="toast"></div>
 
 <script>
-// ========== STATE ==========
-let placePairs = JSON.parse(localStorage.getItem('placePairs') || '[]');
-let records = JSON.parse(localStorage.getItem('records') || '[]');
-let currentDist = null;
-let activeFilter = 'all';
+let pairs=JSON.parse(localStorage.getItem('pairs')||'[]');
+let recs=JSON.parse(localStorage.getItem('recs')||'[]');
+let sets=JSON.parse(localStorage.getItem('sets')||'{"name":"","car":"","fuel":"휘발유","oil":1683.22}');
+let curDist=null,activeFilter='all';
 
-// Default sample pairs
-if (placePairs.length === 0) {
-  placePairs = [
-    { from: '회사', to: '거래처A', dist: 15.2 },
-    { from: '회사', to: '거래처B', dist: 28.7 },
-    { from: '집', to: '회사', dist: 22.0 },
-    { from: '회사', to: '공장', dist: 45.5 },
-  ];
-  savePairs();
+if(!pairs.length){pairs=[{from:'본사',to:'마곡',dist:45},{from:'본사',to:'여의도',dist:30},{from:'본사',to:'김포',dist:50},{from:'본사',to:'초지',dist:40},{from:'본사',to:'죽전',dist:30},{from:'광명',to:'서산',dist:250},{from:'본사',to:'대곡',dist:50},{from:'대곡',to:'목동',dist:25},{from:'마포',to:'본사',dist:30}];savePairs();}
+
+function savePairs(){localStorage.setItem('pairs',JSON.stringify(pairs))}
+function saveRecs(){localStorage.setItem('recs',JSON.stringify(recs))}
+function saveSets(){
+  sets.name=document.getElementById('set-name').value;
+  sets.car=document.getElementById('set-car').value;
+  sets.fuel=document.getElementById('set-fuel').value;
+  sets.oil=parseFloat(document.getElementById('set-oil').value)||1683.22;
+  localStorage.setItem('sets',JSON.stringify(sets));
+}
+function loadSets(){
+  document.getElementById('set-name').value=sets.name||'';
+  document.getElementById('set-car').value=sets.car||'';
+  document.getElementById('set-fuel').value=sets.fuel||'휘발유';
+  document.getElementById('set-oil').value=sets.oil||1683.22;
 }
 
-function savePairs() { localStorage.setItem('placePairs', JSON.stringify(placePairs)); }
-function saveRecords() { localStorage.setItem('records', JSON.stringify(records)); }
+function today(){return new Date().toISOString().split('T')[0]}
+function fmt(d){const dt=new Date(d);return`${dt.getFullYear()}.${String(dt.getMonth()+1).padStart(2,'0')}.${String(dt.getDate()).padStart(2,'0')}`}
+function fmtShort(d){const dt=new Date(d);return`${dt.getMonth()+1}/${dt.getDate()}`}
+(function(){const el=document.getElementById('datedisplay'),n=new Date(),days=['일','월','화','수','목','금','토'];el.textContent=`📅 ${n.getFullYear()}.${String(n.getMonth()+1).padStart(2,'0')}.${String(n.getDate()).padStart(2,'0')} (${days[n.getDay()]})`})();
 
-// ========== DATE ==========
-function today() {
-  return new Date().toISOString().split('T')[0];
-}
-function formatDate(d) {
-  const dt = new Date(d);
-  return `${dt.getFullYear()}.${String(dt.getMonth()+1).padStart(2,'0')}.${String(dt.getDate()).padStart(2,'0')}`;
-}
-function updateDateDisplay() {
-  const el = document.getElementById('date-display');
-  const now = new Date();
-  const days = ['일','월','화','수','목','금','토'];
-  el.textContent = `📅 ${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')} (${days[now.getDay()]})`;
-}
-updateDateDisplay();
-
-// ========== PAGE NAV ==========
-function showPage(name) {
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('page-' + name).classList.add('active');
-  const tab = document.getElementById('tab-' + name);
-  if (tab) tab.classList.add('active');
-  if (name === 'list') renderList();
-  if (name === 'places') renderPlaces();
-  if (name === 'export') initExport();
-  // close suggestions
-  document.querySelectorAll('.loc-suggestions').forEach(s => s.style.display = 'none');
+function showPage(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  const t=document.getElementById('tab-'+name);if(t)t.classList.add('active');
+  document.querySelectorAll('.loc-suggestions').forEach(s=>s.style.display='none');
+  if(name==='list')renderList();
+  if(name==='places'){renderPairs();loadSets();}
+  if(name==='export')initExport();
 }
 
-// ========== LOCATION AUTOCOMPLETE ==========
-function getAllLocations() {
-  const set = new Set();
-  placePairs.forEach(p => { set.add(p.from); set.add(p.to); });
-  return [...set].sort();
-}
+function allLocs(){const s=new Set();pairs.forEach(p=>{s.add(p.from);s.add(p.to)});return[...s].sort()}
+function getDist(a,b){if(!a||!b)return null;const p=pairs.find(x=>(x.from===a&&x.to===b)||(x.to===a&&x.from===b));return p?p.dist:null}
 
-function onLocInput(el, which) {
-  const val = el.value.trim().toLowerCase();
-  const sugEl = document.getElementById(which + '-suggestions');
-  const locs = getAllLocations().filter(l => val === '' || l.toLowerCase().includes(val));
-  if (locs.length === 0) { sugEl.style.display = 'none'; tryAutoDistance(); return; }
-
-  sugEl.innerHTML = locs.map(l => {
-    const d = getDistForLoc(l, which);
-    return `<div class="loc-item" onclick="selectLoc('${l}','${which}')">
-      <span>📍</span><span>${l}</span>
-      ${d ? `<span class="dist">${d}km</span>` : ''}
-    </div>`;
+function onLoc(el,w){
+  const v=el.value.trim().toLowerCase();
+  const se=document.getElementById('sug-'+w);
+  const ls=allLocs().filter(l=>v===''||l.toLowerCase().includes(v));
+  if(!ls.length){se.style.display='none';tryDist();return}
+  se.innerHTML=ls.map(l=>{
+    const from=w==='from'?l:document.getElementById('inp-from').value.trim();
+    const to=w==='to'?l:document.getElementById('inp-to').value.trim();
+    const d=getDist(from,to);
+    return`<div class="loc-item" onclick="selLoc('${l}','${w}')"><span>📍</span><span>${l}</span>${d?`<span class="dt">${d}km</span>`:''}</div>`;
   }).join('');
-  sugEl.style.display = 'block';
-  tryAutoDistance();
+  se.style.display='block';tryDist();
+}
+function selLoc(n,w){document.getElementById('inp-'+w).value=n;document.getElementById('sug-'+w).style.display='none';tryDist()}
+function tryDist(){
+  const from=document.getElementById('inp-from').value.trim();
+  const to=document.getElementById('inp-to').value.trim();
+  const ve=document.getElementById('dval'),me=document.getElementById('inp-distman'),b=document.getElementById('dbadge');
+  const d=getDist(from,to);
+  if(d){curDist=d;ve.innerHTML=`${d}<span> km</span>`;b.style.borderColor='var(--accent)';me.style.display='none'}
+  else{curDist=null;ve.innerHTML=`—<span> km</span>`;b.style.borderColor='var(--border)';me.style.display=(from&&to)?'block':'none'}
+}
+function onManDist(el){const v=parseFloat(el.value);curDist=isNaN(v)?null:v;document.getElementById('dval').innerHTML=curDist?`${curDist}<span> km</span>`:`—<span> km</span>`}
+document.addEventListener('click',e=>{if(!e.target.closest('.loc-combo'))document.querySelectorAll('.loc-suggestions').forEach(s=>s.style.display='none')});
+
+function saveRec(){
+  const from=document.getElementById('inp-from').value.trim();
+  const to=document.getElementById('inp-to').value.trim();
+  if(!from||!to){toast('출발지와 도착지를 입력해주세요');return}
+  if(!curDist){toast('거리를 입력해주세요');return}
+  recs.unshift({id:Date.now(),date:today(),from,to,dist:curDist,
+    purpose:document.getElementById('inp-purpose').value.trim(),
+    dest:document.getElementById('inp-dest').value.trim(),
+    parking:parseInt(document.getElementById('inp-park').value)||0,
+    toll:parseInt(document.getElementById('inp-toll').value)||0,
+    remark:document.getElementById('inp-remark').value.trim()});
+  saveRecs();toast('✅ 운행 기록이 저장되었습니다');
+  ['inp-from','inp-to','inp-purpose','inp-dest','inp-park','inp-toll','inp-remark'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('inp-distman').style.display='none';
+  curDist=null;document.getElementById('dval').innerHTML=`—<span> km</span>`;document.getElementById('dbadge').style.borderColor='var(--border)';
 }
 
-function getDistForLoc(loc, which) {
-  const other = which === 'from'
-    ? document.getElementById('to-input').value.trim()
-    : document.getElementById('from-input').value.trim();
-  if (!other) return null;
-  const pair = placePairs.find(p =>
-    (p.from === loc && p.to === other) || (p.to === loc && p.from === other)
-  );
-  return pair ? pair.dist : null;
+function setFilter(f,el){activeFilter=f;document.querySelectorAll('.fchip').forEach(c=>c.classList.remove('active'));el.classList.add('active');renderList()}
+function filteredRecs(){
+  const n=new Date();
+  if(activeFilter==='this-month')return recs.filter(r=>{const d=new Date(r.date);return d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()});
+  if(activeFilter==='last-month'){const lm=new Date(n.getFullYear(),n.getMonth()-1,1);return recs.filter(r=>{const d=new Date(r.date);return d.getFullYear()===lm.getFullYear()&&d.getMonth()===lm.getMonth()})}
+  return recs;
 }
-
-function selectLoc(name, which) {
-  document.getElementById(which + '-input').value = name;
-  document.getElementById(which + '-suggestions').style.display = 'none';
-  tryAutoDistance();
-}
-
-function tryAutoDistance() {
-  const from = document.getElementById('from-input').value.trim();
-  const to = document.getElementById('to-input').value.trim();
-  const valEl = document.getElementById('dist-val');
-  const manEl = document.getElementById('dist-manual');
-
-  if (from && to) {
-    const pair = placePairs.find(p =>
-      (p.from === from && p.to === to) || (p.to === from && p.from === to)
-    );
-    if (pair) {
-      currentDist = pair.dist;
-      valEl.innerHTML = `${pair.dist}<span> km</span>`;
-      document.getElementById('dist-badge').style.borderColor = 'var(--accent)';
-      manEl.style.display = 'none';
-      return;
-    }
-  }
-  currentDist = null;
-  valEl.innerHTML = `—<span> km</span>`;
-  document.getElementById('dist-badge').style.borderColor = 'var(--border)';
-  manEl.style.display = from && to ? 'block' : 'none';
-}
-
-function onManualDist(el) {
-  const v = parseFloat(el.value);
-  currentDist = isNaN(v) ? null : v;
-  document.getElementById('dist-val').innerHTML = currentDist ? `${currentDist}<span> km</span>` : `—<span> km</span>`;
-}
-
-// Hide suggestions on outside click
-document.addEventListener('click', e => {
-  if (!e.target.closest('.loc-combo')) {
-    document.querySelectorAll('.loc-suggestions').forEach(s => s.style.display = 'none');
-  }
-});
-
-// ========== SAVE RECORD ==========
-function saveRecord() {
-  const from = document.getElementById('from-input').value.trim();
-  const to = document.getElementById('to-input').value.trim();
-  if (!from || !to) { showToast('출발지와 도착지를 입력해주세요'); return; }
-  if (!currentDist) { showToast('거리를 입력해주세요'); return; }
-
-  const parking = parseInt(document.getElementById('parking').value) || 0;
-  const toll = parseInt(document.getElementById('toll').value) || 0;
-  const memo = document.getElementById('memo').value.trim();
-
-  const rec = {
-    id: Date.now(),
-    date: today(),
-    from, to,
-    dist: currentDist,
-    parking, toll, memo
-  };
-  records.unshift(rec);
-  saveRecords();
-  showToast('✅ 기록이 저장되었습니다');
-
-  // reset
-  document.getElementById('from-input').value = '';
-  document.getElementById('to-input').value = '';
-  document.getElementById('parking').value = '';
-  document.getElementById('toll').value = '';
-  document.getElementById('memo').value = '';
-  document.getElementById('dist-manual').style.display = 'none';
-  currentDist = null;
-  document.getElementById('dist-val').innerHTML = `—<span> km</span>`;
-  document.getElementById('dist-badge').style.borderColor = 'var(--border)';
-}
-
-// ========== LIST ==========
-function setFilter(f, el) {
-  activeFilter = f;
-  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
-  el.classList.add('active');
-  renderList();
-}
-
-function getFilteredRecords() {
-  const now = new Date();
-  if (activeFilter === 'this-month') {
-    return records.filter(r => {
-      const d = new Date(r.date);
-      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-    });
-  }
-  if (activeFilter === 'last-month') {
-    const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    return records.filter(r => {
-      const d = new Date(r.date);
-      return d.getFullYear() === lm.getFullYear() && d.getMonth() === lm.getMonth();
-    });
-  }
-  return records;
-}
-
-function renderList() {
-  const filtered = getFilteredRecords();
-  const el = document.getElementById('records-list');
-
-  // Summary
-  const totalDist = filtered.reduce((s, r) => s + r.dist, 0);
-  const totalParking = filtered.reduce((s, r) => s + r.parking, 0);
-  const totalToll = filtered.reduce((s, r) => s + r.toll, 0);
-  document.getElementById('summary-bar').innerHTML = `
-    <div class="stat-card">
-      <div class="stat-value">${filtered.length}</div>
-      <div class="stat-label">건</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value">${totalDist.toFixed(1)}<small style="font-size:10px">km</small></div>
-      <div class="stat-label">총 거리</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value">${((totalParking+totalToll)/10000).toFixed(1)}<small style="font-size:10px">만</small></div>
-      <div class="stat-label">주차+통행료</div>
-    </div>
-  `;
-
-  if (filtered.length === 0) {
-    el.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-text">기록이 없습니다<br>첫 이동을 기록해보세요</div></div>`;
-    return;
-  }
-
-  el.innerHTML = filtered.map(r => `
-    <div class="record-item">
-      <div class="record-header">
-        <div class="record-date">${formatDate(r.date)}</div>
-        <button class="record-delete" onclick="deleteRecord(${r.id})">🗑</button>
+function renderList(){
+  const fr=filteredRecs();
+  const td=fr.reduce((s,r)=>s+r.dist,0),tp=fr.reduce((s,r)=>s+r.parking,0),tt=fr.reduce((s,r)=>s+r.toll,0);
+  document.getElementById('sumbar').innerHTML=`
+    <div class="stcard"><div class="stval">${fr.length}</div><div class="stlbl">운행건수</div></div>
+    <div class="stcard"><div class="stval">${td.toFixed(0)}<small style="font-size:10px">km</small></div><div class="stlbl">총 거리</div></div>
+    <div class="stcard"><div class="stval">${((tp+tt)/10000).toFixed(1)}<small style="font-size:10px">만</small></div><div class="stlbl">주차+통행료</div></div>`;
+  const el=document.getElementById('reclist');
+  if(!fr.length){el.innerHTML=`<div class="empty"><div class="emico">📭</div><div class="emtxt">기록이 없습니다<br>첫 운행을 기록해보세요</div></div>`;return}
+  el.innerHTML=fr.map(r=>`
+    <div class="rec-item">
+      <div class="rec-hdr"><div class="rec-date">${fmt(r.date)}</div><button class="rec-del" onclick="delRec(${r.id})">🗑</button></div>
+      <div class="rec-route"><span>${r.from}</span><span style="color:var(--text3);font-size:12px">▶</span><span>${r.to}</span></div>
+      ${r.purpose?`<div class="rec-sub">📋 ${r.purpose}${r.dest?' · '+r.dest:''}</div>`:''}
+      ${r.remark?`<div class="rec-sub">📝 ${r.remark}</div>`:''}
+      <div class="chips">
+        <span class="chip cd">🗺 ${r.dist}km</span>
+        ${r.parking?`<span class="chip cp">🅿 ${r.parking.toLocaleString()}원</span>`:''}
+        ${r.toll?`<span class="chip ct">🛣 ${r.toll.toLocaleString()}원</span>`:''}
       </div>
-      <div class="record-route">
-        <span>${r.from}</span>
-        <span class="record-arrow">▶</span>
-        <span>${r.to}</span>
-      </div>
-      ${r.memo ? `<div style="font-size:12px;color:var(--text3);margin-bottom:8px">💬 ${r.memo}</div>` : ''}
-      <div class="record-chips">
-        <span class="chip chip-dist">🗺 ${r.dist}km</span>
-        ${r.parking ? `<span class="chip chip-parking">🅿 ${r.parking.toLocaleString()}원</span>` : ''}
-        ${r.toll ? `<span class="chip chip-toll">🛣 ${r.toll.toLocaleString()}원</span>` : ''}
-      </div>
-    </div>
-  `).join('');
+    </div>`).join('');
 }
+function delRec(id){recs=recs.filter(r=>r.id!==id);saveRecs();renderList();toast('삭제되었습니다')}
 
-function deleteRecord(id) {
-  records = records.filter(r => r.id !== id);
-  saveRecords();
-  renderList();
-  showToast('삭제되었습니다');
+function addPair(){
+  const from=document.getElementById('np-from').value.trim();
+  const to=document.getElementById('np-to').value.trim();
+  const dist=parseFloat(document.getElementById('np-dist').value);
+  if(!from||!to||isNaN(dist)||dist<=0){toast('모두 입력해주세요');return}
+  if(pairs.find(p=>p.from===from&&p.to===to)){toast('이미 있는 경로입니다');return}
+  pairs.push({from,to,dist});savePairs();
+  ['np-from','np-to','np-dist'].forEach(id=>document.getElementById(id).value='');
+  renderPairs();toast('✅ 경로가 저장되었습니다');
 }
-
-// ========== PLACES ==========
-function addPlacePair() {
-  const from = document.getElementById('np-from').value.trim();
-  const to = document.getElementById('np-to').value.trim();
-  const dist = parseFloat(document.getElementById('np-dist').value);
-  if (!from || !to || isNaN(dist) || dist <= 0) { showToast('모두 입력해주세요'); return; }
-  const exists = placePairs.find(p => p.from === from && p.to === to);
-  if (exists) { showToast('이미 있는 경로입니다'); return; }
-  placePairs.push({ from, to, dist });
-  savePairs();
-  document.getElementById('np-from').value = '';
-  document.getElementById('np-to').value = '';
-  document.getElementById('np-dist').value = '';
-  renderPlaces();
-  showToast('✅ 경로가 저장되었습니다');
+function renderPairs(){
+  document.getElementById('pcnt').textContent=`${pairs.length}개`;
+  const el=document.getElementById('plist');
+  if(!pairs.length){el.innerHTML=`<div class="empty"><div class="emico">🗺</div><div class="emtxt">저장된 경로가 없습니다</div></div>`;return}
+  el.innerHTML=pairs.map((p,i)=>`
+    <div class="pp"><div class="ppi"><div class="ppn">📍 ${p.from} → ${p.to}</div><div class="ppd">${p.dist} km (편도)</div></div>
+    <button class="ppdel" onclick="delPair(${i})">✕</button></div>`).join('');
 }
+function delPair(i){pairs.splice(i,1);savePairs();renderPairs();toast('삭제되었습니다')}
 
-function renderPlaces() {
-  const el = document.getElementById('places-list');
-  document.getElementById('pair-count').textContent = `${placePairs.length}개`;
-  if (placePairs.length === 0) {
-    el.innerHTML = `<div class="empty-state"><div class="empty-icon">🗺</div><div class="empty-text">저장된 경로가 없습니다</div></div>`;
-    return;
-  }
-  el.innerHTML = placePairs.map((p, i) => `
-    <div class="place-pair">
-      <div class="place-pair-info">
-        <div class="place-pair-name">📍 ${p.from} → ${p.to}</div>
-        <div class="place-pair-dist">${p.dist} km (편도)</div>
-      </div>
-      <button class="place-pair-del" onclick="deletePair(${i})">✕</button>
-    </div>
-  `).join('');
-}
-
-function deletePair(i) {
-  placePairs.splice(i, 1);
-  savePairs();
-  renderPlaces();
-  showToast('삭제되었습니다');
-}
-
-// ========== EXPORT ==========
-function initExport() {
-  const now = new Date();
-  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
-  if (!document.getElementById('exp-from').value) document.getElementById('exp-from').value = firstDay;
-  if (!document.getElementById('exp-to').value) document.getElementById('exp-to').value = lastDay;
+function initExport(){
+  const n=new Date();
+  const f=new Date(n.getFullYear(),n.getMonth(),1).toISOString().split('T')[0];
+  const t=new Date(n.getFullYear(),n.getMonth()+1,0).toISOString().split('T')[0];
+  if(!document.getElementById('exp-from').value)document.getElementById('exp-from').value=f;
+  if(!document.getElementById('exp-to').value)document.getElementById('exp-to').value=t;
   updatePreview();
 }
-
-function getExportRecords() {
-  const from = document.getElementById('exp-from').value;
-  const to = document.getElementById('exp-to').value;
-  return records.filter(r => r.date >= from && r.date <= to)
-    .sort((a, b) => a.date.localeCompare(b.date));
+function expRecs(){
+  const f=document.getElementById('exp-from').value,t=document.getElementById('exp-to').value;
+  return recs.filter(r=>r.date>=f&&r.date<=t).sort((a,b)=>a.date.localeCompare(b.date));
+}
+function updatePreview(){
+  const rs=expRecs(),el=document.getElementById('epv');
+  if(!rs.length){el.innerHTML=`<div style="padding:20px;text-align:center;color:var(--text3);font-size:13px">해당 기간 기록 없음</div>`;return}
+  const pv=rs.slice(0,5);
+  el.innerHTML=`<div class="epvh"><span>미리보기 (차량운행일지 양식)</span><span>${rs.length}건</span></div>
+    <table class="epvt"><tr><th>날짜</th><th>출발</th><th>도착</th><th>km</th><th>주차비</th><th>통행료</th></tr>
+    ${pv.map(r=>`<tr><td>${fmtShort(r.date)}</td><td>${r.from}</td><td>${r.to}</td><td>${r.dist}</td><td>${r.parking?r.parking.toLocaleString():'-'}</td><td>${r.toll?r.toll.toLocaleString():'-'}</td></tr>`).join('')}
+    </table>${rs.length>5?`<div class="emore">... 외 ${rs.length-5}건 더</div>`:''}`;
 }
 
-function updatePreview() {
-  const recs = getExportRecords();
-  const el = document.getElementById('export-preview');
-  if (recs.length === 0) {
-    el.innerHTML = `<div style="padding:20px;text-align:center;color:var(--text3);font-size:13px">해당 기간 기록 없음</div>`;
-    return;
-  }
-  const preview = recs.slice(0, 5);
-  const more = recs.length - preview.length;
-  el.innerHTML = `
-    <div class="preview-header">
-      <span>미리보기</span><span>${recs.length}건</span>
-    </div>
-    <table class="preview-table">
-      <tr><th>날짜</th><th>출발</th><th>도착</th><th>거리</th><th>주차</th><th>통행료</th></tr>
-      ${preview.map(r => `<tr>
-        <td>${formatDate(r.date)}</td>
-        <td>${r.from}</td><td>${r.to}</td>
-        <td>${r.dist}km</td>
-        <td>${r.parking ? r.parking.toLocaleString() : '-'}</td>
-        <td>${r.toll ? r.toll.toLocaleString() : '-'}</td>
-      </tr>`).join('')}
-    </table>
-    ${more > 0 ? `<div class="preview-more">... 외 ${more}건 더</div>` : ''}
-  `;
+function doExport(){
+  const rs=expRecs();
+  if(!rs.length){toast('내보낼 데이터가 없습니다');return}
+  const oil=sets.oil||1683.22;
+  const wb=XLSX.utils.book_new();
+  const ws={};
+  function sc(cell,v,t){ws[cell]={v:v,t:t||(typeof v==='number'?'n':'s')}}
+
+  // 헤더/메타
+  sc('A3','개인차량운행일지');
+  sc('A5','담당');sc('B5',sets.name||'');
+  sc('A6','제목');sc('B6','차량 운행일지');
+  sc('A7','차량번호');sc('C7',sets.car||'');
+  sc('A8','휘발유/경유');sc('C8',sets.fuel||'휘발유');
+  // 컬럼 헤더 9행
+  sc('A9','월/일');sc('B9','출발');sc('C9','도착');sc('D9','운행km');
+  sc('E9','업무내용');sc('G9','행선지(업체 및 지역)');
+  sc('I9','유류대');sc('J9','주차비');sc('K9','통행료');sc('L9','비고');
+  sc('M9','유가(원/L)');sc('N9','지원금액');
+
+  // 데이터 (10행~)
+  const DS=10;
+  rs.forEach((r,i)=>{
+    const row=DS+i;
+    const dt=new Date(r.date);
+    const exd=(dt-new Date(1899,11,30))/86400000;
+    ws[`A${row}`]={v:exd,t:'n',z:'MM/DD'};
+    sc(`B${row}`,r.from);sc(`C${row}`,r.to);sc(`D${row}`,r.dist,'n');
+    sc(`E${row}`,r.purpose||'');sc(`G${row}`,r.dest||r.to);
+    if(r.parking)sc(`J${row}`,r.parking,'n');
+    if(r.toll)sc(`K${row}`,r.toll,'n');
+    if(r.remark)sc(`L${row}`,r.remark);
+    sc(`M${row}`,oil,'n');
+    ws[`N${row}`]={f:`ROUND(D${row}/10,2)*M${row}`,t:'n'};
+  });
+  // 빈행 유가
+  const maxR=48;
+  for(let row=DS+rs.length;row<=maxR;row++){sc(`M${row}`,oil,'n');ws[`N${row}`]={f:`ROUND(D${row}/10,2)*M${row}`,t:'n'}}
+  // 합계 48행
+  ws[`I${maxR}`]={f:`ROUND(SUM(N${DS}:N${maxR}),-2)`,t:'n'};
+  ws[`J${maxR}`]={f:`SUM(J${DS}:J${maxR-1})`,t:'n'};
+  ws[`K${maxR}`]={f:`SUM(K${DS}:K${maxR-1})`,t:'n'};
+  // 총운행 49행
+  sc('A49','총운행');ws['B49']={f:`SUM(D${DS}:D${maxR})`,t:'n'};
+  sc('E49','업무운행');sc('G49','지원금액');ws['H49']={f:`SUM(I${maxR}:K${maxR})`,t:'n'};
+  // 각주
+  sc('A50','* 리터당 10키로 운행기준');
+  sc('A51','* 오피넷 ( 한국석유공사 )');sc('C51',`경기평균 ${sets.fuel||'휘발유'} : ${oil}`);
+  sc('A52','* 매월 1일 고시');
+  // 범위/열너비
+  ws['!ref']='A1:N54';
+  ws['!merges']=[{s:{r:2,c:0},e:{r:2,c:13}}];
+  ws['!cols']=[{wch:8},{wch:10},{wch:10},{wch:8},{wch:22},{wch:4},{wch:18},{wch:4},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10},{wch:12}];
+
+  XLSX.utils.book_append_sheet(wb,ws,'차량운행일지');
+  const from=document.getElementById('exp-from').value,to=document.getElementById('exp-to').value;
+  const fname=`차량운행일지_${from}_${to}.xlsx`;
+  XLSX.writeFile(wb,fname);toast(`📥 ${fname} 다운로드`);
 }
 
-function doExport() {
-  const recs = getExportRecords();
-  if (recs.length === 0) { showToast('내보낼 데이터가 없습니다'); return; }
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
 
-  const from = document.getElementById('exp-from').value;
-  const to = document.getElementById('exp-to').value;
-
-  const wb = XLSX.utils.book_new();
-
-  // ---- 교통비 명세 시트 ----
-  const headers = ['번호','날짜','출발지','도착지','거리(km)','주차비(원)','통행료(원)','메모'];
-  const rows = recs.map((r, i) => [
-    i + 1,
-    formatDate(r.date),
-    r.from,
-    r.to,
-    r.dist,
-    r.parking || 0,
-    r.toll || 0,
-    r.memo || ''
-  ]);
-
-  // totals
-  const totalDist = recs.reduce((s, r) => s + r.dist, 0);
-  const totalParking = recs.reduce((s, r) => s + r.parking, 0);
-  const totalToll = recs.reduce((s, r) => s + r.toll, 0);
-
-  const titleRow = [['교통비 사용 내역서']];
-  const periodRow = [[`기간: ${from} ~ ${to}`]];
-  const emptyRow = [[]];
-  const totalRow = ['합계', '', '', '', totalDist.toFixed(1), totalParking, totalToll, ''];
-
-  const sheetData = [
-    ...titleRow, ...periodRow, ...emptyRow,
-    headers, ...rows, emptyRow[0], totalRow
-  ];
-
-  const ws = XLSX.utils.aoa_to_sheet(sheetData);
-
-  // column widths
-  ws['!cols'] = [
-    { wch: 6 }, { wch: 14 }, { wch: 16 }, { wch: 16 },
-    { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 20 }
-  ];
-
-  // merge title cell
-  ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } }];
-
-  XLSX.utils.book_append_sheet(wb, ws, '교통비명세');
-
-  // ---- 요약 시트 ----
-  const summaryData = [
-    ['교통비 요약'],
-    [],
-    ['기간', `${from} ~ ${to}`],
-    ['총 건수', recs.length + '건'],
-    ['총 거리', totalDist.toFixed(1) + ' km'],
-    ['총 주차비', totalParking.toLocaleString() + ' 원'],
-    ['총 통행료', totalToll.toLocaleString() + ' 원'],
-    ['합계 (주차+통행료)', (totalParking + totalToll).toLocaleString() + ' 원'],
-  ];
-  const ws2 = XLSX.utils.aoa_to_sheet(summaryData);
-  ws2['!cols'] = [{ wch: 22 }, { wch: 22 }];
-  XLSX.utils.book_append_sheet(wb, ws2, '요약');
-
-  const fname = `교통비_${from}_${to}.xlsx`;
-  XLSX.writeFile(wb, fname);
-  showToast(`📥 ${fname} 다운로드`);
-}
-
-// ========== TOAST ==========
-function showToast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2200);
-}
-
-// ========== INIT ==========
-renderPlaces();
+renderPairs();loadSets();
 </script>
 </body>
 </html>
